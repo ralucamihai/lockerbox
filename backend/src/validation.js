@@ -5,6 +5,7 @@ export const MARIMI = ["small", "medium", "large"];
 const NUME_MAX = 100;
 const ZONA_MAX = 100;
 const SLOT_MAX = 999;
+const HUB_ID_MAX = 4294967295; // limita unui INT UNSIGNED din MariaDB
 const CHEI_SLOTS = ["small", "medium", "large"];
 
 // Valori folosite când clientul nu trimite câmpul la crearea unui locker
@@ -85,6 +86,16 @@ export function valideazaLocker(body, { partial = false } = {}) {
         }
       }
       date.slots = slots;
+    }
+  }
+
+  // hub_id: null sau lipsă înseamnă fără hub
+  if (!partial || body.hub_id !== undefined) {
+    const h = body.hub_id ?? null;
+    if (h !== null && (!Number.isInteger(h) || h <= 0 || h > HUB_ID_MAX)) {
+      erori.push("hub_id trebuie să fie un id valid sau null");
+    } else {
+      date.hub_id = h;
     }
   }
 

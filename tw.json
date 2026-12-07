@@ -4,6 +4,8 @@
   "done": "rented",
   "sample": {
     "size": "medium",
-    "zone": "București Depot"
-  }
+    "zone": "București Depot",
+    "hub_id": 1
+  },
+  "categories": "hubs"
 }

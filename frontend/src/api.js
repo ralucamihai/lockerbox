@@ -48,3 +48,7 @@ export function deleteLocker(id) {
 export function fetchLocker(id) {
   return request(`/lockers/${id}`);
 }
+
+export function fetchHubs() {
+  return request("/hubs");
+}

@@ -2,7 +2,7 @@ import styles from "./InfoRules.module.css";
 
 export default function InfoRules() {
   return (
-    <div className={styles.rulesView}>
+    <div>
       <h2>📜 Ghid & Regulament Depozitare Colete</h2>
       <div className={styles.rulesList}>
         <div className={styles.ruleItem}>

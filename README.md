@@ -9,7 +9,8 @@ A web application for managing parcel storage lockers across Bucharest delivery 
 | name | text | required, max 100 chars (e.g. Locker B-101) | 
 | rented | boolean | toggled from the list, default false (FREE / OCCUPIED) | 
 | size | fixed values | small (S • Plicuri & Gadgeturi), medium (M • Cutii Medii / Haine), large (L • Colete Mari / Voluminoase) | 
-| zone | relation | Bucharest hubs: Otopeni, Militari Shopping, Unirii MP 0 | 
+| zone | text | required, max 100 chars (street / location of the locker) | 
+| hub | relation | optional, from the `hubs` table: Otopeni, Militari, Unirii (`hub_id`, `NULL` = no hub) | 
 | slots | object | available compartment count per size (`{ small, medium, large }`) | 
 | user | relation | recipient / parcel owner (from week 11) | 
 
@@ -33,22 +34,31 @@ Sample data used across all stages:
 Open `index.html` in a browser. No build step, no server.
 Alternatively, run `npx live-server` in the terminal.
 
-For Stages 3 to 8 the app is a React + Vite + React Router frontend; since Stage 9 it talks to its own Express backend (no more json-server).
-Run these in two terminal windows (install dependencies first with `npm install` in each folder):
+For Stages 3 to 8 the app is a React + Vite + React Router frontend; since Stage 9 it talks to its own Express backend (no more json-server), and since Stage 10 the backend stores everything in MariaDB (Docker).
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Node.js 20+, then run these steps (three terminal windows, or one for the database that you can close after `up -d`):
 
 ```bash
-# Terminal 1: Express API on port 3001
+# 0. One time: the two .env files (not on GitHub). Change the passwords,
+#    and keep DB_USER / DB_PASSWORD / DB_NAME / DB_PORT identical in both files.
+cp .env.example .env
+cp backend/.env.example backend/.env
+
+# 1. MariaDB in Docker, from the repository root (wait for "healthy" in `docker compose ps`)
+docker compose up -d
+
+# 2. Express API on port 3001 (new terminal, from the repository root)
 cd backend
 npm install
 npm run dev
 
-# Terminal 2: Vite development server on port 5173
+# 3. Vite development server on port 5173 (another terminal, from the repository root)
 cd frontend
 npm install
 npm run dev
 ```
 
 Visit `http://localhost:5173` in your browser. Check that the API is up with `http://localhost:3001/health`.
+Reset the database to the test data from `database/schema.sql` with `docker compose down -v` and then `docker compose up -d`.
 
 ## Stage 2: data logic
 
@@ -112,11 +122,40 @@ curl -s -w ' -> %{http_code}\n' -X DELETE http://localhost:3001/lockers/6
 
 Automated API tests (no extra dependencies): `cd backend && npm test`.
 
+## Stage 10: MariaDB and full CRUD
+
+MariaDB runs in Docker (`docker-compose.yml`, image `mariadb:11.4`, data kept in the `db_data` volume). The schema is in `database/schema.sql`, which the container runs automatically on the first start (while the volume is empty). Data lives in three tables:
+
+| Table | Columns | Notes |
+| ----- | ----- | ----- |
+| `users` | id, nume, email (unique), parola_hash, created_at | one demo user for now; real accounts come in Stage 11 |
+| `hubs` | id, nume (unique) | the second table: Otopeni, Militari, Unirii |
+| `lockers` | id, user_id, hub_id, name, rented, size, zone, slots_small / slots_medium / slots_large, created_at | `user_id` -> `users` `ON DELETE CASCADE`; `hub_id` -> `hubs` `ON DELETE SET NULL`; `size` is `ENUM('small','medium','large')`; `rented` is `BOOLEAN` |
+
+The backend (`backend/src/db.js`) uses a `mysql2` connection pool with the credentials from `backend/.env` (a dedicated user, never root). `server.js` tries a `SELECT 1` before it starts listening and stops with a clear message if the database is down. Every query uses `?` parameters, and the column names of `PATCH` come from a fixed whitelist in the code, so nothing typed by the client is concatenated into SQL. `GET /lockers`, `GET /lockers/:id` and the answers of `POST` / `PATCH` use one `LEFT JOIN hubs` query (`SELECT_LOCKER`), so every locker comes with `hub_nume`, and lockers without a hub are kept. `MariaDB` returns `BOOLEAN` as 0 / 1 and the slots in three columns, so `mapLocker` turns them back into `rented: true | false` and `slots: { small, medium, large }`, the shape the frontend already used. A `hub_id` that does not exist is rejected with `400` (`ER_NO_REFERENCED_ROW_2` handled in `app.js`). The list is ordered by the server: free lockers first, newest first.
+
+New route: `GET /hubs` (the common list used by the `Hub` select of the form; its name is the `categories` key in `tw.json`).
+
+Frontend: `LockerForm` is now reusable (initial values, `onSubmit`, hub select, optional "Ocupat" checkbox), so it is used both for adding (list page) and for editing (detail page). The detail page has two modes, view and edit (`Editează` -> `PATCH`, `Renunță` goes back without sending anything) and a `Șterge` button with a confirmation, after which it navigates back to the list. The cards show the hub name next to the size badge. New `data-testid` attributes: `form-hub_id`, `form-rented` (edit mode only), `detail-edit`, `detail-delete`.
+
+Try it from the terminal (the first request is a hub that does not exist, the second one a title that contains an SQL command):
+
+```bash
+curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/lockers \
+  -H "Content-Type: application/json" -d '{"name":"Lab","zone":"Test","hub_id":99}'
+curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/lockers \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"x'); DROP TABLE lockers; --\",\"zone\":\"Test\"}"
+docker compose exec db mariadb -u lockerbox -p lockerbox -t -e "SELECT id, name, rented, hub_id FROM lockers"
+```
+
+Automated API tests: `cd backend && npm test` (the tests that need the database are skipped, with a message, if it is not running).
+
 ## AI usage
 
 | Tool | Used for | 
 | ----- | ----- | 
-| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9) | 
+| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9), MariaDB schema, Docker Compose, SQL queries with JOIN, reusable form and edit/delete on the detail page (stage 10) | 
 | Gemini | Permalinks guidance (stage 1), data logic implementation, immutable array functions (stage 2), Vite setup, React components, props architecture, local state, event handling, mock REST API integration, controlled form validation & full CRUD setup (stages 3-7), React Router pages, detail page and CSS Modules (stage 8) | 
 
 Details per stage: see the `ai-log/` folder.
@@ -132,7 +171,8 @@ Details per stage: see the `ai-log/` folder.
 * [x] Stage 7: form and validation
 * [x] Stage 8: routing and detail page
 * [x] Stage 9: own backend with Express
-* [ ] Stage 10: MariaDB and full CRUD
+* [x] Stage 10: MariaDB and full CRUD
+* [ ] Stage 11: authentication with JWT
 
 ## Checklist - Stage 1
 
@@ -245,3 +285,17 @@ Details per stage: see the `ai-log/` folder.
 | S9-R5 | no CORS errors in the browser console | [app.js L9-L11 (cors)](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/backend/src/app.js#L9-L11) | open console |
 | S9-R6 | README Stage 9 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/README.md), [ai-log/etapa-09.md](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/ai-log/etapa-09.md) | read |
 | S9-R7 | commit "Stage 9" pushed | [Commit Link](https://github.com/ralucamihai/lockerbox/commit/b8f8d99cc163b024844fa8fa9342853731b9c62a) | commit history |
+
+## Checklist - Stage 10
+
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L19-L49](https://github.com/ralucamihai/lockerbox/blob/main/database/schema.sql#L19-L49) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml (volume)](https://github.com/ralucamihai/lockerbox/blob/main/docker-compose.yml#L17-L19) | restart, refresh |
+| S10-R3 | list shows the hub name via JOIN | [routes/lockers.js (SELECT_LOCKER)](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L11-L17) | open the list |
+| S10-R4 | add, edit, toggle, delete | [LockerDetaliuPage.jsx](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/pages/LockerDetaliuPage.jsx#L42-L58), [LockerForm.jsx](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/components/LockerForm.jsx) | try each |
+| S10-R5 | no SQL built from client values | [routes/lockers.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js) (all queries use ?) | search for `${` in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/ralucamihai/lockerbox/blob/main/.gitignore), [backend/.env.example](https://github.com/ralucamihai/lockerbox/blob/main/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/ralucamihai/lockerbox/blob/main/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/main/README.md), [ai-log/etapa-10.md](https://github.com/ralucamihai/lockerbox/blob/main/ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [Commits](https://github.com/ralucamihai/lockerbox/commits/main) | commit history |

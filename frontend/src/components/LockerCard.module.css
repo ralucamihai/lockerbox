@@ -95,6 +95,16 @@
   flex-wrap: wrap;
 }
 
+/* Etapa 10: eticheta hub-ului, lângă badge-ul de mărime */
+.hub {
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .tagLoc {
   font-size: 0.85rem;
   color: var(--text-muted);

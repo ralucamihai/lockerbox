@@ -42,6 +42,9 @@ export default function LockerCard({ locker, onToggle, onDelete }) {
             <span className={`us-badge badge-${locker.size}`}>
               {ETICHETE_MARIME[locker.size] || locker.size}
             </span>
+            {locker.hub_nume && (
+              <span className={styles.hub}>{locker.hub_nume}</span>
+            )}
             <span className={styles.tagLoc}>📍 {locker.zone || "București Depot"}</span>
           </div>
 
