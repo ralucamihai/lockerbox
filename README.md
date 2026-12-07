@@ -290,12 +290,12 @@ Details per stage: see the `ai-log/` folder.
 
 | ID | Requirement | Where (permalink) | How to check |
 | --- | --- | --- | --- |
-| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L19-L49](https://github.com/ralucamihai/lockerbox/blob/main/database/schema.sql#L19-L49) | read |
-| S10-R2 | data survives server and container restart | [docker-compose.yml (volume)](https://github.com/ralucamihai/lockerbox/blob/main/docker-compose.yml#L17-L19) | restart, refresh |
-| S10-R3 | list shows the hub name via JOIN | [routes/lockers.js (SELECT_LOCKER)](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L11-L17) | open the list |
-| S10-R4 | add, edit, toggle, delete | [LockerDetaliuPage.jsx](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/pages/LockerDetaliuPage.jsx#L42-L58), [LockerForm.jsx](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/components/LockerForm.jsx) | try each |
-| S10-R5 | no SQL built from client values | [routes/lockers.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js) (all queries use ?) | search for `${` in queries |
-| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/ralucamihai/lockerbox/blob/main/.gitignore), [backend/.env.example](https://github.com/ralucamihai/lockerbox/blob/main/backend/.env.example) | repo file list |
-| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/ralucamihai/lockerbox/blob/main/docker-compose.yml) | run both |
-| S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/main/README.md), [ai-log/etapa-10.md](https://github.com/ralucamihai/lockerbox/blob/main/ai-log/etapa-10.md) | read |
-| S10-R9 | commit "Stage 10" pushed | [Commits](https://github.com/ralucamihai/lockerbox/commits/main) | commit history |
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L19-L49](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/database/schema.sql#L19-L49) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml (volume)](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/docker-compose.yml#L17-L19) | restart, refresh |
+| S10-R3 | list shows the hub name via JOIN | [routes/lockers.js (SELECT_LOCKER)](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/src/routes/lockers.js#L11-L17) | open the list |
+| S10-R4 | add, edit, toggle, delete | [LockerDetaliuPage.jsx](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/frontend/src/pages/LockerDetaliuPage.jsx#L42-L58), [LockerForm.jsx](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/frontend/src/components/LockerForm.jsx) | try each |
+| S10-R5 | no SQL built from client values | [routes/lockers.js#L74-L151](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/src/routes/lockers.js#L74-L151) (all queries use ?) | search for `${` in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/.gitignore), [backend/.env.example](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/README.md), [ai-log/etapa-10.md](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [commit 1bc564a](https://github.com/ralucamihai/lockerbox/commit/1bc564a782ca616a8b555047a6b856e764eacdbf) | commit history |
