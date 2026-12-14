@@ -344,12 +344,12 @@ Details per stage: see the `ai-log/` folder.
 
 | ID | Requirement | Where (permalink) | How to check |
 | --- | --- | --- | --- |
-| S11-R1 | register creates an account; password stored only as a bcrypt hash | [routes/auth.js#L32-L69](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/auth.js#L32-L69) | `SELECT parola_hash FROM users` |
-| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [routes/auth.js#L72-L89](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/auth.js#L72-L89) | wrong password, unknown email |
-| S11-R3 | protected route returns 401 without token | [app.js#L26](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/app.js#L26), [middleware/auth.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/middleware/auth.js) | curl without header |
-| S11-R4 | two users see different lists | [routes/lockers.js#L74-L82](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L74-L82) (req.user.id) | log in as Ana, then Bogdan |
-| S11-R5 | another user's item gives 404 on read, update and delete | [routes/lockers.js#L59-L71](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L59-L71) (loadLocker) | curl with Ana's token on Bogdan's id |
-| S11-R6 | user_id comes only from req.user.id | [routes/lockers.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
-| S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L9-L27](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/auth/AuthContext.jsx#L9-L27) | refresh, then Ieșire |
-| S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/main/README.md), [ai-log/etapa-11.md](https://github.com/ralucamihai/lockerbox/blob/main/ai-log/etapa-11.md) | read |
-| S11-R9 | commit "Stage 11" pushed | link to the commit | commit history |
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [routes/auth.js#L32-L69](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/routes/auth.js#L32-L69) | `SELECT parola_hash FROM users` |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [routes/auth.js#L72-L89](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/routes/auth.js#L72-L89) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [app.js#L26](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/app.js#L26), [middleware/auth.js](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [routes/lockers.js#L74-L82](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/routes/lockers.js#L74-L82) (req.user.id) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [routes/lockers.js#L59-L71](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/routes/lockers.js#L59-L71) (loadLocker) | curl with Ana's token on Bogdan's id |
+| S11-R6 | user_id comes only from req.user.id | [routes/lockers.js](https://github.com/ralucamihai/lockerbox/blob/bcf0600/backend/src/routes/lockers.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
+| S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L9-L27](https://github.com/ralucamihai/lockerbox/blob/bcf0600/frontend/src/auth/AuthContext.jsx#L9-L27) | refresh, then Ieșire |
+| S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/bcf0600/README.md), [ai-log/etapa-11.md](https://github.com/ralucamihai/lockerbox/blob/bcf0600/ai-log/etapa-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | [commit bcf0600](https://github.com/ralucamihai/lockerbox/commit/bcf0600) | commit history |
