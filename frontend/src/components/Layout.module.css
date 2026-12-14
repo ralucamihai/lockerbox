@@ -182,3 +182,28 @@ a.link {
     padding: 0 16px;
   }
 }
+
+/* Etapa 11: numele utilizatorului și butonul de ieșire */
+.user {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.logout {
+  padding: 8px 16px;
+  border: 2px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-light);
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.logout:hover {
+  border-color: var(--neon-red);
+  color: var(--neon-red);
+}

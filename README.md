@@ -9,9 +9,10 @@ A web application for managing parcel storage lockers across Bucharest delivery 
 | name | text | required, max 100 chars (e.g. Locker B-101) | 
 | rented | boolean | toggled from the list, default false (FREE / OCCUPIED) | 
 | size | fixed values | small (S • Plicuri & Gadgeturi), medium (M • Cutii Medii / Haine), large (L • Colete Mari / Voluminoase) | 
-| zone | relation | Bucharest hubs: Otopeni, Militari Shopping, Unirii MP 0 | 
+| zone | text | required, max 100 chars (street / location of the locker) | 
+| hub | relation | optional, from the `hubs` table: Otopeni, Militari, Unirii (`hub_id`, `NULL` = no hub) | 
 | slots | object | available compartment count per size (`{ small, medium, large }`) | 
-| user | relation | recipient / parcel owner (from week 11) | 
+| user | relation | the owner of the locker; taken from the JWT, never from the request (from week 11) | 
 
 Sample data used across all stages:
 
@@ -33,22 +34,35 @@ Sample data used across all stages:
 Open `index.html` in a browser. No build step, no server.
 Alternatively, run `npx live-server` in the terminal.
 
-For Stages 3 to 8 the app is a React + Vite + React Router frontend; since Stage 9 it talks to its own Express backend (no more json-server).
-Run these in two terminal windows (install dependencies first with `npm install` in each folder):
+For Stages 3 to 8 the app is a React + Vite + React Router frontend; since Stage 9 it talks to its own Express backend (no more json-server), and since Stage 10 the backend stores everything in MariaDB (Docker).
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Node.js 20+, then run these steps (three terminal windows, or one for the database that you can close after `up -d`):
 
 ```bash
-# Terminal 1: Express API on port 3001
+# 0. One time: the two .env files (not on GitHub). Change the passwords,
+#    and keep DB_USER / DB_PASSWORD / DB_NAME / DB_PORT identical in both files.
+cp .env.example .env
+cp backend/.env.example backend/.env
+#    Since Stage 11, put a real JWT_SECRET in backend/.env (the one from .env.example is public):
+#    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+# 1. MariaDB in Docker, from the repository root (wait for "healthy" in `docker compose ps`)
+docker compose up -d
+
+# 2. Express API on port 3001 (new terminal, from the repository root)
 cd backend
 npm install
 npm run dev
 
-# Terminal 2: Vite development server on port 5173
+# 3. Vite development server on port 5173 (another terminal, from the repository root)
 cd frontend
 npm install
 npm run dev
 ```
 
 Visit `http://localhost:5173` in your browser. Check that the API is up with `http://localhost:3001/health`.
+Reset the database to the test data from `database/schema.sql` with `docker compose down -v` and then `docker compose up -d`.
+
+**Stage 11 changed `database/schema.sql`** (two users with password hashes, lockers split between them). The script runs only on an empty volume, so if you already started the database in Stage 10, run `docker compose down -v` and `docker compose up -d` once. Demo accounts (password `parola123` for both): `ana@lockerbox.local` and `bogdan@lockerbox.local`.
 
 ## Stage 2: data logic
 
@@ -112,11 +126,75 @@ curl -s -w ' -> %{http_code}\n' -X DELETE http://localhost:3001/lockers/6
 
 Automated API tests (no extra dependencies): `cd backend && npm test`.
 
+## Stage 10: MariaDB and full CRUD
+
+MariaDB runs in Docker (`docker-compose.yml`, image `mariadb:11.4`, data kept in the `db_data` volume). The schema is in `database/schema.sql`, which the container runs automatically on the first start (while the volume is empty). Data lives in three tables:
+
+| Table | Columns | Notes |
+| ----- | ----- | ----- |
+| `users` | id, nume, email (unique), parola_hash, created_at | accounts; the password is stored only as a bcrypt hash (two demo users since Stage 11) |
+| `hubs` | id, nume (unique) | the second table: Otopeni, Militari, Unirii |
+| `lockers` | id, user_id, hub_id, name, rented, size, zone, slots_small / slots_medium / slots_large, created_at | `user_id` -> `users` `ON DELETE CASCADE`; `hub_id` -> `hubs` `ON DELETE SET NULL`; `size` is `ENUM('small','medium','large')`; `rented` is `BOOLEAN` |
+
+The backend (`backend/src/db.js`) uses a `mysql2` connection pool with the credentials from `backend/.env` (a dedicated user, never root). `server.js` tries a `SELECT 1` before it starts listening and stops with a clear message if the database is down. Every query uses `?` parameters, and the column names of `PATCH` come from a fixed whitelist in the code, so nothing typed by the client is concatenated into SQL. `GET /lockers`, `GET /lockers/:id` and the answers of `POST` / `PATCH` use one `LEFT JOIN hubs` query (`SELECT_LOCKER`), so every locker comes with `hub_nume`, and lockers without a hub are kept. `MariaDB` returns `BOOLEAN` as 0 / 1 and the slots in three columns, so `mapLocker` turns them back into `rented: true | false` and `slots: { small, medium, large }`, the shape the frontend already used. A `hub_id` that does not exist is rejected with `400` (`ER_NO_REFERENCED_ROW_2` handled in `app.js`). The list is ordered by the server: free lockers first, newest first.
+
+New route: `GET /hubs` (the common list used by the `Hub` select of the form; its name is the `categories` key in `tw.json`).
+
+Frontend: `LockerForm` is now reusable (initial values, `onSubmit`, hub select, optional "Ocupat" checkbox), so it is used both for adding (list page) and for editing (detail page). The detail page has two modes, view and edit (`Editează` -> `PATCH`, `Renunță` goes back without sending anything) and a `Șterge` button with a confirmation, after which it navigates back to the list. The cards show the hub name next to the size badge. New `data-testid` attributes: `form-hub_id`, `form-rented` (edit mode only), `detail-edit`, `detail-delete`.
+
+Try it from the terminal (the first request is a hub that does not exist, the second one a title that contains an SQL command):
+
+```bash
+curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/lockers \
+  -H "Content-Type: application/json" -d '{"name":"Lab","zone":"Test","hub_id":99}'
+curl -s -w ' -> %{http_code}\n' -X POST http://localhost:3001/lockers \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"x'); DROP TABLE lockers; --\",\"zone\":\"Test\"}"
+docker compose exec db mariadb -u lockerbox -p lockerbox -t -e "SELECT id, name, rented, hub_id FROM lockers"
+```
+
+Automated API tests: `cd backend && npm test` (the tests that need the database are skipped, with a message, if it is not running).
+
+## Stage 11: authentication with JWT
+
+Accounts, login and logout. Passwords are stored only as bcrypt hashes (`bcryptjs`, cost 10), and the hash never leaves the server. A successful `POST /auth/register` or `POST /auth/login` answers with `{ token, user }`; the token is a JWT signed with `JWT_SECRET` (valid `JWT_EXPIRES_IN`, `2h` by default). The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters.
+
+| Route | What it does |
+| ----- | ----- |
+| `POST /auth/register` | `{ nume, email, parola }` creates the account (`400` for invalid data, `409` if the email exists) |
+| `POST /auth/login` | `{ email, parola }`; wrong password and unknown email get the same `401` message |
+| `GET /auth/me` | the current user, from the token |
+| `/lockers`, `/lockers/:id` | all protected by the `requireAuth` middleware (`Authorization: Bearer <token>`), `401` without a valid token |
+| `GET /hubs`, `GET /health` | public |
+
+**Ownership rule:** `user_id` always comes from the token (`req.user.id`), never from the body, the address or the query. Every query has `AND user_id = ?`, including the read by id, the update and the delete, so a locker of another user answers `404` (not `403`: its existence is not confirmed). A `user_id` sent by a client is simply ignored, because the validation keeps only the known fields.
+
+Frontend: `auth/AuthContext.jsx` keeps the current user (`login`, `register`, `logout`); at start, a saved token is checked with `/auth/me`. `auth/ProtectedRoute.jsx` wraps the private routes (`/`, `/lockers/:id`, `/dashboard`) and redirects visitors to `/login`, remembering the requested page; after login the user lands exactly there. `api.js` stores the token in `localStorage`, sends it automatically in the `Authorization` header and, on a `401` for a protected route, logs the user out (expired token means automatic logout, not a page of errors). The header shows the user name and the `Ieșire` button, or the `Autentificare` / `Cont nou` links for visitors. New `data-testid` attributes: `login-email`, `login-password`, `login-submit`, `login-error`, `logout`, `user-name`, plus `register-*` on the registration form.
+
+Known compromise, to explain at the presentation: the token lives in `localStorage`, so any script that runs in the page could read it; real applications prefer `httpOnly` cookies.
+
+Try it from the terminal (`TOKEN` is Ana's token; locker 4 belongs to Bogdan):
+
+```bash
+TOKEN=$(curl -s -X POST localhost:3001/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ana@lockerbox.local","parola":"parola123"}' \
+  | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+
+curl -s -w ' -> %{http_code}\n' localhost:3001/lockers                                  # 401
+curl -s -w ' -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/lockers   # Ana's three lockers
+curl -s -w ' -> %{http_code}\n' -H "Authorization: Bearer $TOKEN" localhost:3001/lockers/4 # 404
+curl -s -w ' -> %{http_code}\n' -X DELETE -H "Authorization: Bearer $TOKEN" localhost:3001/lockers/4 # 404
+docker compose exec db mariadb -u lockerbox -p lockerbox -t -e "SELECT id, email, parola_hash FROM users"
+```
+
+`npm test` in `backend/` now also covers registration, login, token checks, two-user separation and the ownership rule (the database tests are skipped when the database is down).
+
 ## AI usage
 
 | Tool | Used for | 
 | ----- | ----- | 
-| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9) | 
+| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9), MariaDB schema, Docker Compose, SQL queries with JOIN, reusable form and edit/delete on the detail page (stage 10), bcrypt and JWT authentication, ownership rule, AuthContext, protected routes and login / register pages (stage 11) | 
 | Gemini | Permalinks guidance (stage 1), data logic implementation, immutable array functions (stage 2), Vite setup, React components, props architecture, local state, event handling, mock REST API integration, controlled form validation & full CRUD setup (stages 3-7), React Router pages, detail page and CSS Modules (stage 8) | 
 
 Details per stage: see the `ai-log/` folder.
@@ -132,7 +210,9 @@ Details per stage: see the `ai-log/` folder.
 * [x] Stage 7: form and validation
 * [x] Stage 8: routing and detail page
 * [x] Stage 9: own backend with Express
-* [ ] Stage 10: MariaDB and full CRUD
+* [x] Stage 10: MariaDB and full CRUD
+* [x] Stage 11: authentication with JWT
+* [ ] Stage 12: Docker Compose
 
 ## Checklist - Stage 1
 
@@ -245,3 +325,31 @@ Details per stage: see the `ai-log/` folder.
 | S9-R5 | no CORS errors in the browser console | [app.js L9-L11 (cors)](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/backend/src/app.js#L9-L11) | open console |
 | S9-R6 | README Stage 9 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/README.md), [ai-log/etapa-09.md](https://github.com/ralucamihai/lockerbox/blob/b8f8d99cc163b024844fa8fa9342853731b9c62a/ai-log/etapa-09.md) | read |
 | S9-R7 | commit "Stage 9" pushed | [Commit Link](https://github.com/ralucamihai/lockerbox/commit/b8f8d99cc163b024844fa8fa9342853731b9c62a) | commit history |
+
+## Checklist - Stage 10
+
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S10-R1 | three tables with primary and foreign keys | [database/schema.sql#L19-L49](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/database/schema.sql#L19-L49) | read |
+| S10-R2 | data survives server and container restart | [docker-compose.yml (volume)](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/docker-compose.yml#L17-L19) | restart, refresh |
+| S10-R3 | list shows the hub name via JOIN | [routes/lockers.js (SELECT_LOCKER)](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/src/routes/lockers.js#L11-L17) | open the list |
+| S10-R4 | add, edit, toggle, delete | [LockerDetaliuPage.jsx](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/frontend/src/pages/LockerDetaliuPage.jsx#L42-L58), [LockerForm.jsx](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/frontend/src/components/LockerForm.jsx) | try each |
+| S10-R5 | no SQL built from client values | [routes/lockers.js#L74-L151](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/src/routes/lockers.js#L74-L151) (all queries use ?) | search for `${` in queries |
+| S10-R6 | .env not on GitHub, app user is not root | [.gitignore](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/.gitignore), [backend/.env.example](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/backend/.env.example) | repo file list |
+| S10-R7 | compose up starts the DB, down -v resets it | [docker-compose.yml](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/docker-compose.yml) | run both |
+| S10-R8 | README Stage 10 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/README.md), [ai-log/etapa-10.md](https://github.com/ralucamihai/lockerbox/blob/1bc564a782ca616a8b555047a6b856e764eacdbf/ai-log/etapa-10.md) | read |
+| S10-R9 | commit "Stage 10" pushed | [commit 1bc564a](https://github.com/ralucamihai/lockerbox/commit/1bc564a782ca616a8b555047a6b856e764eacdbf) | commit history |
+
+## Checklist - Stage 11
+
+| ID | Requirement | Where (permalink) | How to check |
+| --- | --- | --- | --- |
+| S11-R1 | register creates an account; password stored only as a bcrypt hash | [routes/auth.js#L32-L69](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/auth.js#L32-L69) | `SELECT parola_hash FROM users` |
+| S11-R2 | wrong login returns 401 with a message that does not say what was wrong | [routes/auth.js#L72-L89](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/auth.js#L72-L89) | wrong password, unknown email |
+| S11-R3 | protected route returns 401 without token | [app.js#L26](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/app.js#L26), [middleware/auth.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/middleware/auth.js) | curl without header |
+| S11-R4 | two users see different lists | [routes/lockers.js#L74-L82](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L74-L82) (req.user.id) | log in as Ana, then Bogdan |
+| S11-R5 | another user's item gives 404 on read, update and delete | [routes/lockers.js#L59-L71](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js#L59-L71) (loadLocker) | curl with Ana's token on Bogdan's id |
+| S11-R6 | user_id comes only from req.user.id | [routes/lockers.js](https://github.com/ralucamihai/lockerbox/blob/main/backend/src/routes/lockers.js) | search for `DEMO_USER_ID`, `req.body.user_id` |
+| S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L9-L27](https://github.com/ralucamihai/lockerbox/blob/main/frontend/src/auth/AuthContext.jsx#L9-L27) | refresh, then Ieșire |
+| S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/main/README.md), [ai-log/etapa-11.md](https://github.com/ralucamihai/lockerbox/blob/main/ai-log/etapa-11.md) | read |
+| S11-R9 | commit "Stage 11" pushed | link to the commit | commit history |

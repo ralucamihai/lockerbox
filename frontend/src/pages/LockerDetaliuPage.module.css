@@ -42,3 +42,46 @@
     margin-bottom: 10px;
   }
 }
+
+/* Etapa 10: butoanele de sub detalii și butonul de anulare */
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.edit {
+  background: var(--road-yellow);
+  color: #000;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.edit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(245, 176, 22, 0.4);
+}
+
+.cancel {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-light);
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.cancel:hover {
+  border-color: var(--road-yellow);
+  color: var(--road-yellow);
+}

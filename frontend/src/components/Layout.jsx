@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 import styles from "./Layout.module.css";
 
 // Tema de pornire: cea a sistemului de operare
@@ -16,6 +17,8 @@ function navClass({ isActive }) {
 
 export default function Layout() {
   const [tema, setTema] = useState(temaInitiala);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   // Atributul data-theme de pe <html> comandă variabilele CSS
   useEffect(() => {
@@ -24,6 +27,11 @@ export default function Layout() {
 
   function handleTema() {
     setTema((prev) => (prev === "dark" ? "light" : "dark"));
+  }
+
+  function handleLogout() {
+    logout();
+    navigate("/login");
   }
 
   return (
@@ -42,6 +50,21 @@ export default function Layout() {
           </div>
 
           <div className={styles.headerControls}>
+            {user && (
+              <>
+                <span className={styles.user} data-testid="user-name">
+                  👤 {user.nume}
+                </span>
+                <button
+                  className={styles.logout}
+                  onClick={handleLogout}
+                  type="button"
+                  data-testid="logout"
+                >
+                  Ieșire
+                </button>
+              </>
+            )}
             <button
               className={styles.themeToggle}
               onClick={handleTema}
@@ -55,18 +78,32 @@ export default function Layout() {
 
         <div className={styles.headerBottomRow}>
           <nav className={styles.nav} data-testid="nav">
-            <NavLink to="/" end className={navClass}>
-              🏁 Lockere
-            </NavLink>
-            <NavLink to="/dashboard" className={navClass}>
-              📊 Tablou de bord
-            </NavLink>
+            {user && (
+              <>
+                <NavLink to="/" end className={navClass}>
+                  🏁 Lockere
+                </NavLink>
+                <NavLink to="/dashboard" className={navClass}>
+                  📊 Tablou de bord
+                </NavLink>
+              </>
+            )}
             <NavLink to="/regulament" className={navClass}>
               📜 Regulament
             </NavLink>
             <NavLink to="/despre" className={navClass}>
               ℹ️ Despre
             </NavLink>
+            {!user && (
+              <>
+                <NavLink to="/login" className={navClass}>
+                  🔑 Autentificare
+                </NavLink>
+                <NavLink to="/register" className={navClass}>
+                  ➕ Cont nou
+                </NavLink>
+              </>
+            )}
           </nav>
         </div>
       </header>

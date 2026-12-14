@@ -4,6 +4,7 @@ import LockerForm from "../components/LockerForm.jsx";
 import {
   createLocker,
   deleteLocker,
+  fetchHubs,
   fetchLockers,
   updateLocker,
 } from "../api.js";
@@ -11,6 +12,7 @@ import styles from "./LockersPage.module.css";
 
 export default function LockersPage() {
   const [lockers, setLockers] = useState([]);
+  const [hubs, setHubs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -25,8 +27,15 @@ export default function LockersPage() {
 
     async function load() {
       try {
-        const data = await fetchLockers();
-        if (!ignore) setLockers(data);
+        // cele două cereri pleacă în paralel
+        const [dateLockere, dateHubs] = await Promise.all([
+          fetchLockers(),
+          fetchHubs(),
+        ]);
+        if (!ignore) {
+          setLockers(dateLockere);
+          setHubs(dateHubs);
+        }
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -44,7 +53,7 @@ export default function LockersPage() {
   // Întâi serverul, apoi state-ul: pe ecran ajunge doar ce s-a salvat
   async function handleAdd(newLocker) {
     const creat = await createLocker(newLocker);
-    setLockers((prev) => [...prev, creat]);
+    setLockers((prev) => [creat, ...prev]); // cele mai noi primele, ca la server
   }
 
   async function handleToggle(id) {
@@ -101,7 +110,7 @@ export default function LockersPage() {
           <h2>ADAUGĂ LOCKER NOU</h2>
           <span className="stamp-pill">CREATE LOCKER</span>
         </div>
-        <LockerForm onAdd={handleAdd} />
+        <LockerForm hubs={hubs} onSubmit={handleAdd} />
       </section>
 
       <section className="american-panel">
@@ -166,7 +175,8 @@ export default function LockersPage() {
         {error && (
           <div className="error" data-testid="error">
             Nu am putut efectua operația: <strong>{error}</strong>. Rulează{" "}
-            <code>npm run dev</code> în <code>backend/</code>?
+            <code>docker compose up -d</code> și <code>npm run dev</code> în{" "}
+            <code>backend/</code>?
           </div>
         )}
 

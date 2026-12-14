@@ -4,11 +4,22 @@ import styles from "./LockerForm.module.css";
 
 const NUME_MAX = 100;
 const ZONA_MAX = 100;
+const GOL = { name: "", size: "medium", zone: "", hub_id: null, rented: false };
 
-export default function LockerForm({ onAdd }) {
-  const [name, setName] = useState("");
-  const [size, setSize] = useState("medium");
-  const [zone, setZone] = useState("");
+// Folosit și la adăugare (pagina cu lista), și la editare (pagina de detaliu).
+export default function LockerForm({
+  hubs = [],
+  initial = GOL,
+  onSubmit,
+  submitLabel = "Adaugă Locker în Rețea ➕",
+  resetDupaSalvare = true,
+  arataStatus = false,
+}) {
+  const [name, setName] = useState(initial.name);
+  const [size, setSize] = useState(initial.size);
+  const [zone, setZone] = useState(initial.zone);
+  const [hubId, setHubId] = useState(initial.hub_id);
+  const [rented, setRented] = useState(initial.rented);
   const [eroare, setEroare] = useState("");
   const [trimite, setTrimite] = useState(false);
 
@@ -38,18 +49,22 @@ export default function LockerForm({ onAdd }) {
     setTrimite(true);
 
     try {
-      await onAdd({
+      await onSubmit({
         name: name.trim(),
-        rented: false,
-        size: size,
+        size,
         zone: zone.trim(),
-        slots: { small: 3, medium: 2, large: 1 }
+        hub_id: hubId,
+        rented,
       });
 
       // Golim câmpurile DOAR dacă salvarea pe server a reușit!
-      setName("");
-      setSize("medium");
-      setZone("");
+      if (resetDupaSalvare) {
+        setName(GOL.name);
+        setSize(GOL.size);
+        setZone(GOL.zone);
+        setHubId(GOL.hub_id);
+        setRented(GOL.rented);
+      }
     } catch (err) {
       setEroare(err.message);
     } finally {
@@ -100,6 +115,37 @@ export default function LockerForm({ onAdd }) {
         />
       </label>
 
+      <label>
+        Hub
+        {/* valorile din select sunt text; se convertesc înapoi în număr sau null */}
+        <select
+          value={hubId ?? ""}
+          onChange={(e) =>
+            setHubId(e.target.value === "" ? null : Number(e.target.value))
+          }
+          data-testid="form-hub_id"
+        >
+          <option value="">Fără hub</option>
+          {hubs.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.nume}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {arataStatus && (
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={rented}
+            onChange={(e) => setRented(e.target.checked)}
+            data-testid="form-rented"
+          />
+          Ocupat 📦
+        </label>
+      )}
+
       {eroare && (
         <p className={styles.formErrorMsg} data-testid="form-error">
           ⚠️ {eroare}
@@ -112,7 +158,7 @@ export default function LockerForm({ onAdd }) {
         className={styles.btnSubmit}
         data-testid="form-submit"
       >
-        {trimite ? "Se salvează..." : "Adaugă Locker în Rețea ➕"}
+        {trimite ? "Se salvează..." : submitLabel}
       </button>
     </form>
   );
