@@ -405,3 +405,18 @@ Details per stage: see the `ai-log/` folder.
 | S11-R7 | refresh keeps the session, logout closes it | [AuthContext.jsx#L9-L27](https://github.com/ralucamihai/lockerbox/blob/bcf0600/frontend/src/auth/AuthContext.jsx#L9-L27) | refresh, then Ieșire |
 | S11-R8 | README Stage 11 section + AI log | [README.md](https://github.com/ralucamihai/lockerbox/blob/bcf0600/README.md), [ai-log/etapa-11.md](https://github.com/ralucamihai/lockerbox/blob/bcf0600/ai-log/etapa-11.md) | read |
 | S11-R9 | commit "Stage 11" pushed | [commit bcf0600](https://github.com/ralucamihai/lockerbox/commit/bcf0600) | commit history |
+
+
+
+## Checklist - Stage 12
+
+| ID | Requirement | Where (permalink) | How to check |
+| :--- | :--- | :--- | :--- |
+| S12-R1 | on a clean clone, docker compose up --build starts all three services | [docker-compose.yml](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/docker-compose.yml), [backend/Dockerfile](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/backend/Dockerfile), [frontend/Dockerfile](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/frontend/Dockerfile) | clone, cp .env.example .env, docker compose up --build |
+| S12-R2 | app opens on 8080 and login works | [docker-compose.yml#L36](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/docker-compose.yml#L36) (CORS_ORIGIN), [docker-compose.yml#L55](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/docker-compose.yml#L55) (VITE_API_URL) | open localhost:8080, log in as ana@lockerbox.local |
+| S12-R3 | refresh on a detail page is not a 404 | [frontend/nginx.conf#L8-L10](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/frontend/nginx.conf#L8-L10) (try_files) | refresh /lockers/1 |
+| S12-R4 | data survives compose down + up | [docker-compose.yml#L20](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/docker-compose.yml#L20) (db_data), [docker-compose.yml#L64](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/docker-compose.yml#L64) | add a locker, down, up -d, check |
+| S12-R5 | .env.example in the repo, .env not | [.env.example](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/.env.example), [.gitignore#L3](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/.gitignore#L3) | repo file list |
+| S12-R6 | package-lock.json committed for both projects | [backend/package-lock.json](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/backend/package-lock.json), [frontend/package-lock.json](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/frontend/package-lock.json) | repo file list |
+| S12-R7 | README Stage 12 section + AI log | [README.md#L206](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/README.md#L206), [ai-log/etapa-12.md](https://github.com/ralucamihai/lockerbox/blob/6f4ed6f5a7032c1490067405d8e88d26c1f79d30/ai-log/etapa-12.md) | read |
+| S12-R8 | commit "Stage 12" pushed | [6f4ed6f5a7032c1490067405d8e88d26c1f79d30](https://github.com/ralucamihai/lockerbox/commit/6f4ed6f5a7032c1490067405d8e88d26c1f79d30) | commit history |
