@@ -34,19 +34,32 @@ Sample data used across all stages:
 Open `index.html` in a browser. No build step, no server.
 Alternatively, run `npx live-server` in the terminal.
 
+Since Stage 12 the whole app (frontend, API and database) starts with one command. The only requirement is [Docker Desktop](https://www.docker.com/products/docker-desktop/); Node.js is not needed:
+
+```bash
+cp .env.example .env     # then change the passwords and put a generated JWT_SECRET in .env
+docker compose up --build
+```
+
+App: `http://localhost:8080` · API health check: `http://localhost:3001/health`. Demo accounts (password `parola123` for both): `ana@lockerbox.local` and `bogdan@lockerbox.local`. Stop with `docker compose down` (the data stays), reset the database with `docker compose down -v`.
+
+### Development mode (Node.js 20+, hot reload)
+
 For Stages 3 to 8 the app is a React + Vite + React Router frontend; since Stage 9 it talks to its own Express backend (no more json-server), and since Stage 10 the backend stores everything in MariaDB (Docker).
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Node.js 20+, then run these steps (three terminal windows, or one for the database that you can close after `up -d`):
 
 ```bash
 # 0. One time: the two .env files (not on GitHub). Change the passwords,
-#    and keep DB_USER / DB_PASSWORD / DB_NAME / DB_PORT identical in both files.
+#    and keep DB_USER / DB_PASSWORD / DB_NAME identical in both files.
 cp .env.example .env
 cp backend/.env.example backend/.env
 #    Since Stage 11, put a real JWT_SECRET in backend/.env (the one from .env.example is public):
 #    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
-# 1. MariaDB in Docker, from the repository root (wait for "healthy" in `docker compose ps`)
-docker compose up -d
+# 1. Only MariaDB in Docker, from the repository root (wait for "healthy" in `docker compose ps`).
+#    The API runs on your computer here, so first uncomment the `ports:` lines
+#    ("3306:3306") of the db service in docker-compose.yml
+docker compose up -d db
 
 # 2. Express API on port 3001 (new terminal, from the repository root)
 cd backend
@@ -190,11 +203,49 @@ docker compose exec db mariadb -u lockerbox -p lockerbox -t -e "SELECT id, email
 
 `npm test` in `backend/` now also covers registration, login, token checks, two-user separation and the ownership rule (the database tests are skipped when the database is down).
 
+## Stage 12: Docker Compose
+
+The whole app runs with one command: nginx serves the built frontend, Node runs the API, MariaDB keeps the data.
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+App: `http://localhost:8080` · API: `http://localhost:3001`
+
+| Service | Image | Port | Notes |
+| ----- | ----- | ----- | ----- |
+| `db` | `mariadb:11.4` | not published | healthcheck; runs `database/schema.sql` on the first start; data in the `db_data` volume |
+| `backend` | built from `backend/Dockerfile` (`node:22-alpine`) | 3001 | runs as the `node` user (not root); starts only after `db` is healthy and retries the connection 10 times, 3 s apart |
+| `frontend` | built from `frontend/Dockerfile`, in two steps: Node builds the files, `nginx:1.27-alpine` serves them (no Node in the final image) | 8080 (to 80 in the container) | `try_files` in `frontend/nginx.conf`, so reloading `/lockers/1` does not give 404 |
+
+Two things to explain at the presentation:
+
+* **Names inside the network and names in the browser.** The backend reaches the database as `db` (`DB_HOST: db`), because the service name is the address inside the compose network. React runs in the browser, not in a container, so the frontend is built with `VITE_API_URL=http://localhost:3001`; `http://backend:3001` would fail with `ERR_NAME_NOT_RESOLVED`.
+* **Vite variables are fixed at build time.** `import.meta.env.VITE_API_URL` is replaced by text during `npm run build`, so the API address is a Docker build argument (`ARG`), not a run-time variable. After changing `BACKEND_PORT` in `.env`, run `docker compose up --build` again.
+
+Configuration comes only from `.env` (copied from `.env.example`, never committed). `JWT_SECRET`, `DB_ROOT_PASSWORD` and `DB_PASSWORD` use `${VAR:?message}`, so compose refuses to start and says what is missing. The values in `.env.example` are public test values: in a real `.env` the passwords are changed and `JWT_SECRET` is a generated secret.
+
+Code change: only `backend/src/server.js` (the server retries the database connection before listening, instead of stopping at the first error). `dotenv` stays, so `npm run dev` still reads `backend/.env`; in the container there is no `.env` file and the values come from compose. The database port 3306 is no longer published; the commented `ports:` lines in `docker-compose.yml` bring it back for a SQL client or for development mode.
+
+`package-lock.json` (backend and frontend) is committed because `npm ci` in the Dockerfiles needs it. The frontend lock file was regenerated with `npm install`: `npm ci` reported two missing optional packages (`@emnapi/core`, `@emnapi/runtime`) and the image build would have failed.
+
+| Command | What it does |
+| ----- | ----- |
+| `docker compose up --build` | builds the images and starts everything |
+| `docker compose up -d` | starts in the background, without rebuilding |
+| `docker compose ps` | state of the three services |
+| `docker compose logs -f backend` | follows the API log |
+| `docker compose down` | stops everything, keeps the data |
+| `docker compose down -v` | stops and deletes the database, so `schema.sql` runs again |
+| `docker compose config --services` | quick check of the file, without starting anything |
+
 ## AI usage
 
 | Tool | Used for | 
 | ----- | ----- | 
-| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9), MariaDB schema, Docker Compose, SQL queries with JOIN, reusable form and edit/delete on the detail page (stage 10), bcrypt and JWT authentication, ownership rule, AuthContext, protected routes and login / register pages (stage 11) | 
+| Claude | HTML/CSS structure and explanations, README and AI log (stage 1), Express backend, server-side validation, API tests and the form validation fix (stage 9), MariaDB schema, Docker Compose, SQL queries with JOIN, reusable form and edit/delete on the detail page (stage 10), bcrypt and JWT authentication, ownership rule, AuthContext, protected routes and login / register pages (stage 11), Dockerfiles, nginx configuration, full Docker Compose setup, database connection retry and the lock file fix (stage 12) | 
 | Gemini | Permalinks guidance (stage 1), data logic implementation, immutable array functions (stage 2), Vite setup, React components, props architecture, local state, event handling, mock REST API integration, controlled form validation & full CRUD setup (stages 3-7), React Router pages, detail page and CSS Modules (stage 8) | 
 
 Details per stage: see the `ai-log/` folder.
@@ -212,7 +263,8 @@ Details per stage: see the `ai-log/` folder.
 * [x] Stage 9: own backend with Express
 * [x] Stage 10: MariaDB and full CRUD
 * [x] Stage 11: authentication with JWT
-* [ ] Stage 12: Docker Compose
+* [x] Stage 12: Docker Compose
+* [ ] Stage 13: final presentation
 
 ## Checklist - Stage 1
 
